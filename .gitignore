@@ -1,0 +1,30 @@
+# Node dependencies
+node_modules/
+
+# Local env files
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Build / cache (not used yet, but future-proof)
+dist/
+coverage/
+.tmp/
+
+# Project data outputs
+data/history.json
+data/latest.json
+
+# Lockfiles from other managers
+pnpm-lock.yaml
+yarn.lock

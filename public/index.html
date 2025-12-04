@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>AI 新闻汇总</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        color-scheme: dark light;
+        --bg: #0b1120;
+        --card-bg: #020617;
+        --border: #1e293b;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --accent: #38bdf8;
+        --badge-bg: #1e293b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+        background: radial-gradient(circle at top, #0f172a 0, #020617 55%, #000 100%);
+        color: var(--text);
+      }
+
+      .page {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+      }
+
+      header {
+        margin-bottom: 24px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.6rem;
+      }
+
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        border: 1px solid var(--border);
+        font-size: 0.75rem;
+      }
+
+      .badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      .news-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .card {
+        border-radius: 16px;
+        padding: 14px 16px 12px;
+        background: radial-gradient(circle at top left, #1e293b33 0, var(--card-bg) 45%);
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.5);
+      }
+
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: baseline;
+      }
+
+      .card-title {
+        font-size: 0.98rem;
+        font-weight: 600;
+        margin: 0;
+      }
+
+      .card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .card-summary {
+        margin-top: 10px;
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .card-footer {
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .chip {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+
+      .status {
+        margin-top: 8px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .error {
+        color: #fecaca;
+      }
+
+      @media (min-width: 768px) {
+        h1 {
+          font-size: 1.9rem;
+        }
+
+        .page {
+          padding-top: 32px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <h1>AI 新闻汇总</h1>
+        <p>从多个来源抓取的最新 AI 相关新闻，只展示最近几天的新内容。</p>
+        <div class="meta-bar">
+          <span id="count-info">正在加载最新新闻…</span>
+          <span id="time-info"></span>
+        </div>
+        <div id="status" class="status"></div>
+      </header>
+
+      <main>
+        <div id="news-list" class="news-list"></div>
+      </main>
+    </div>
+
+    <script>
+      function formatDate(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleString("zh-CN", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function inferColorByCategory(cat) {
+        if (!cat) return "";
+        const c = cat.toLowerCase();
+        if (c.includes("模型")) return "#60a5fa";
+        if (c.includes("研究") || c.includes("论文")) return "#34d399";
+        if (c.includes("产品")) return "#f97316";
+        if (c.includes("行业") || c.includes("趋势")) return "#a855f7";
+        if (c.includes("数据")) return "#22c55e";
+        if (c.includes("政策")) return "#facc15";
+        return "#9ca3af";
+      }
+
+      async function loadNews() {
+        const statusEl = document.getElementById("status");
+        const listEl = document.getElementById("news-list");
+        const countInfo = document.getElementById("count-info");
+        const timeInfo = document.getElementById("time-info");
+
+        try {
+          statusEl.textContent = "正在读取 latest.json …";
+          const res = await fetch("/latest.json", { cache: "no-store" });
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          const data = await res.json();
+
+          if (!Array.isArray(data) || data.length === 0) {
+            countInfo.textContent = "当前没有可展示的新闻";
+            statusEl.textContent = "";
+            return;
+          }
+
+          // 已经在生成时排序过，这里再根据 created_at 降序保险一下
+          data.sort((a, b) => {
+            const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+            return tb - ta;
+          });
+
+          listEl.innerHTML = "";
+          for (const item of data) {
+            const card = document.createElement("article");
+            card.className = "card";
+
+            const category = item.category || "未分类";
+            const catColor = inferColorByCategory(category);
+
+            card.innerHTML = `
+              <div class="card-header">
+                <h2 class="card-title">
+                  ${item.link ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title || "(无标题)"}</a>` : (item.title || "(无标题)")}
+                </h2>
+              </div>
+              <div class="card-meta">
+                ${item.source ? `<span>${item.source}</span>` : ""}
+                ${item.published ? `<span>发布于：${formatDate(item.published)}</span>` : ""}
+                ${item.created_at ? `<span>抓取时间：${formatDate(item.created_at)}</span>` : ""}
+              </div>
+              <div class="card-summary">
+                ${item.summary || "(暂无摘要)"}
+              </div>
+              <div class="card-footer">
+                <span class="badge" style="border-color:${catColor};">
+                  <span class="badge-dot" style="background:${catColor};"></span>
+                  <span>${category}</span>
+                </span>
+                ${item.link ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer">原文链接 →</a>` : ""}
+              </div>
+            `;
+
+            listEl.appendChild(card);
+          }
+
+          countInfo.textContent = `共 ${data.length} 条最新新闻`;
+          timeInfo.textContent = `页面生成于：${formatDate(new Date().toISOString())}`;
+          statusEl.textContent = "";
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = "读取 latest.json 失败，请确认已经运行过 npm start 生成数据。";
+          statusEl.classList.add("error");
+        }
+      }
+
+      loadNews();
+    </script>
+  </body>
+</html>

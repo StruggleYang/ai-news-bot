@@ -1,0 +1,31 @@
+name: AI News Bot
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install
+
+      - name: Run script
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: npm start
+
+      - name: Commit & Push
+        run: |
+          git config user.email "bot@example.com"
+          git config user.name "AI News Bot"
+          git add data/*.json
+          git commit -m "update news" || echo "no changes"
+          git push
